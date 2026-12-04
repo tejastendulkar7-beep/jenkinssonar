@@ -17,13 +17,16 @@ import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.util.Set;
+import java.util.Map;
 
 @SpringBootApplication
 @RestController
 public class WebProjectApplication {
 
-    private static final Set<String> ALLOWED_REDIRECT_HOSTS = Set.of("localhost", "127.0.0.1", "3.231.165.20");
+    private static final Map<String, URI> ALLOWED_REDIRECTS = Map.of(
+            "home", URI.create("/"),
+            "app", URI.create("http://3.231.165.20:8081/")
+    );
 
     @Value("${app.auth.password:}")
     private String configuredPassword;
@@ -75,20 +78,14 @@ public class WebProjectApplication {
     }
 
     @GetMapping("/redirect")
-    public ResponseEntity<Void> redirect(@RequestParam String url) {
-        try {
-            URI target = URI.create(url);
-            String host = target.getHost();
-            if (target.isAbsolute() && host != null && ALLOWED_REDIRECT_HOSTS.contains(host)) {
-                return ResponseEntity.status(HttpStatus.FOUND).location(target).build();
-            }
-            if (!target.isAbsolute() && url.startsWith("/") && !url.startsWith("//")) {
-                return ResponseEntity.status(HttpStatus.FOUND).location(URI.create(url)).build();
-            }
-        } catch (IllegalArgumentException ignored) {
-            // Fall through to bad request response
+    public ResponseEntity<Void> redirect(@RequestParam(defaultValue = "home") String target) {
+        URI destination = ALLOWED_REDIRECTS.get(target);
+        if (destination == null) {
+            return ResponseEntity.badRequest().build();
         }
-        return ResponseEntity.badRequest().build();
+        return ResponseEntity.status(HttpStatus.FOUND)
+                .location(destination)
+                .build();
     }
 
     @PostMapping("/login")
